@@ -17,7 +17,7 @@ function admin_link(array $args = []): string {
 
 function settings_assets(): void {
     $entry = dirname(__DIR__) . '/exje-order-templates.php';
-    wp_enqueue_style('exje-order-mail-settings', plugins_url('assets/settings.css', $entry), [], '0.1.4');
+    wp_enqueue_style('exje-order-mail-settings', plugins_url('assets/settings.css', $entry), [], '0.1.5');
     wp_enqueue_script('exje-order-mail-settings', plugins_url('assets/settings.js', $entry), [], '0.1.0', true);
 }
 
@@ -42,13 +42,15 @@ function settings_page(): void {
       <?php if ($error): ?><div class="notice notice-error"><p><?php echo esc_html($error); ?></p></div>
       <?php elseif (isset($_GET['saved'])): ?><div class="notice notice-success"><p>Сохранено.</p></div><?php endif; ?>
       <p>Письма отправляются только вручную из карточки заказа. Черновики в заказах не показываются.</p>
-      <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
+      <form class="exje-send-mode" method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
         <input type="hidden" name="action" value="exje_order_mail_settings">
         <input type="hidden" name="operation" value="sending">
         <?php wp_nonce_field('exje_order_mail_settings'); ?>
-        <label><input type="checkbox" name="sending" value="1" <?php checked((bool) get_option(SEND_KEY, false)); ?>>
-          Разрешить реальную отправку писем из заказов</label>
-        <?php submit_button('Сохранить режим отправки', 'secondary', 'submit', false); ?>
+        <label class="exje-send-mode-option">
+          <input type="checkbox" name="sending" value="1" <?php checked((bool) get_option(SEND_KEY, false)); ?>>
+          <span>Разрешить реальную отправку писем из заказов</span>
+        </label>
+        <button type="submit" class="button button-secondary">Сохранить режим отправки</button>
       </form>
       <h2>Шаблоны</h2>
       <ul>

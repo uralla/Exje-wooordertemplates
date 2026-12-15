@@ -1,12 +1,32 @@
+.exje-send-mode,
 .exje-template-editor {
     box-sizing: border-box;
-    display: grid;
-    gap: 16px;
     max-width: 760px;
     margin: 0 0 16px;
     padding: clamp(14px, 2.5vw, 24px);
     border: 1px solid #dcdcde;
     background: #fff;
+}
+.exje-send-mode {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px 20px;
+}
+.exje-send-mode .exje-send-mode-option {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    gap: 8px;
+}
+.exje-send-mode .exje-send-mode-option input {
+    flex: none;
+    margin: 0;
+}
+.exje-template-editor {
+    display: grid;
+    gap: 16px;
 }
 .exje-template-editor .exje-template-field {
     display: grid;
@@ -42,11 +62,13 @@
 }
 .exje-template-editor input[type="text"],
 .exje-template-editor select,
-.exje-template-editor .button {
+.exje-template-editor .button,
+.exje-send-mode .button {
     box-sizing: border-box;
     min-height: 44px;
 }
-.exje-template-editor .button {
+.exje-template-editor .button,
+.exje-send-mode .button {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -73,7 +95,8 @@
         grid-template-columns: minmax(0, 1fr);
         gap: 8px;
     }
-    .exje-template-editor .button {
+    .exje-template-editor .button,
+    .exje-send-mode .button {
         width: 100%;
     }
 }
