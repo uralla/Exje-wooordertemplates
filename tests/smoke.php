@@ -6,11 +6,19 @@ class JsonReply extends Exception {
     public $ok, $data, $status;
     public function __construct($ok, $data, $status = 200) {$this->ok = $ok; $this->data = $data; $this->status = $status;}
 }
+class WooCommerce {}
+class TestOrderUtil {
+    public static function custom_orders_table_usage_is_enabled() { return $GLOBALS['hpos']; }
+}
+class_alias(TestOrderUtil::class, 'Automattic\\WooCommerce\\Utilities\\OrderUtil');
 class WC_Order {
+    public $id = 12;
+    public $status = 'processing';
+    public function get_status() { return $this->status; }
     public $email = 'test@example.invalid';
     public $notes = [];
     public function get_type() { return 'shop_order'; }
-    public function get_id() { return 12; }
+    public function get_id() { return $this->id; }
     public function get_billing_email() { return $this->email; }
     public function get_billing_first_name() { return 'Анна'; }
     public function get_order_number() { return 654; }
@@ -23,6 +31,8 @@ class WC_Order {
 }
 $options = $transients = $sent = [];
 $allow = $deliver = true;
+$hpos = $manager = $list_access = false;
+$hooks = [];
 $order = new WC_Order();
 function get_option($k,$d=false){return $GLOBALS['options'][$k]??$d;}
 function add_option($k,$v,$unused='',$autoload=false){if(isset($GLOBALS['options'][$k]))return false;$GLOBALS['options'][$k]=$v;return true;}
@@ -38,8 +48,26 @@ function wp_json_encode($v){return json_encode($v);}
 function wp_unslash($v){return $v;}
 function wp_verify_nonce($v,$a){return $v==='yes' && $a==='exje_order_mail_12';}
 function wc_get_order($v){return $v===12 ? $GLOBALS['order'] : null;}
-function get_post_type_object($v){return (object)['cap'=>(object)['edit_post'=>'edit_shop_order']];}
-function current_user_can($permission,...$args){return $GLOBALS['allow'] && $permission==='edit_shop_order' && $args===[12];}
+function get_post_type_object($v){return (object)['cap'=>(object)['edit_post'=>'edit_shop_order','edit_posts'=>'edit_shop_orders']];}
+function current_user_can($permission,...$args){
+    if ($permission === 'manage_woocommerce') return $GLOBALS['manager'];
+    if ($permission === 'edit_shop_orders') return $GLOBALS['list_access'];
+    return $GLOBALS['allow'] && $permission==='edit_shop_order' && $args===[12];
+}
+function add_action($name,$callback){$GLOBALS['hooks'][$name][]=$callback;}
+function wp_enqueue_script(...$args){}
+function plugins_url($path,$file){return 'https://example.invalid/' . $path;}
+function admin_url($path){return 'https://example.invalid/wp-admin/' . $path;}
+function add_query_arg($args,$url){return $url . '?' . http_build_query($args);}
+function esc_attr($value){return htmlspecialchars((string) $value,ENT_QUOTES);}
+function esc_url($value){return esc_attr($value);}
+function esc_html($value){return esc_attr($value);}
+function wp_create_nonce($action){return 'yes';}
+function run_hook($name,...$args){
+    ob_start();
+    foreach($GLOBALS['hooks'][$name]??[] as $callback){$callback(...$args);}
+    return ob_get_clean();
+}
 function is_email($e){return filter_var($e,FILTER_VALIDATE_EMAIL);}
 function get_current_user_id(){return 15;}
 function wp_get_current_user(){return (object)['user_login'=>'test-manager'];}
@@ -56,8 +84,8 @@ function endpoint($name,$data){
     catch (JsonReply $r) { return $r; }
     throw new Exception('No JSON reply');
 }
-require __DIR__.'/../includes/message.php';
-require __DIR__.'/../includes/admin.php';
+require __DIR__.'/../exje-order-templates.php';
+run_hook('plugins_loaded');
 use function EXJE\OrderMail\normalize_template;
 use function EXJE\OrderMail\manual_fields;
 use function EXJE\OrderMail\track_from_order;
@@ -106,3 +134,34 @@ try {
     throw new Exception('Unknown field accepted');
 } catch (InvalidArgumentException $expected) {}
 echo "OK: permissions, nonce, preview, fields, recipient changes, edited mail, duplicate, failure, internal notes\n";
+
+$primary = 'woocommerce_admin_order_data_after_payment_info';
+$fallback = 'woocommerce_admin_order_data_after_order_details';
+same(count($hooks[$primary] ?? []),1);
+same(count($hooks[$fallback] ?? []),1);
+$options[EXJE\OrderMail\SEND_KEY]=false;
+$html=run_hook($primary,$order);
+same(strpos($html,'Сообщение покупателю')!==false,true);
+same(strpos($html,'data-exje-template')!==false,true);
+same(strpos($html,'data-sending="0"')!==false,true);
+same(run_hook($fallback,$order),'');
+$order->id=13;
+$allow=false;
+$manager=true;
+$list_access=true;
+same(run_hook($fallback,$order),''); // No WordPress-order edit grants for legacy storage.
+$hpos=true;
+$list_access=false;
+same(run_hook($primary,$order),''); // Manager without access to the order screen is denied.
+$list_access=true;
+same(strpos(run_hook($fallback,$order),'data-exje-template')!==false,true);
+$order->id=14;
+$order->status='trash';
+same(run_hook($primary,$order),'');
+$order->status='processing';
+$options[EXJE\OrderMail\TEMPLATE_KEY]=[];
+$html=run_hook($primary,$order);
+same(strpos($html,'Нет активных шаблонов')!==false,true);
+same(strpos($html,'Открыть шаблоны писем')!==false,true);
+same(strpos($html,'data-exje-template')===false,true);
+echo "OK: visible order panel, fallback, no duplicates, HPOS manager permissions, trash, empty templates\n";

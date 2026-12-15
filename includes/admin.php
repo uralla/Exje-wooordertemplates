@@ -157,9 +157,21 @@ function save_settings(): void {
 }
 
 function order_allowed($order): bool {
+    if (!$order instanceof \WC_Order || $order->get_type() !== 'shop_order'
+        || !$order->get_id() || $order->get_status() === 'trash') {
+        return false;
+    }
     $type = get_post_type_object('shop_order');
-    return $order instanceof \WC_Order && $order->get_type() === 'shop_order'
-        && $type && current_user_can($type->cap->edit_post, $order->get_id());
+    if (!$type) {
+        return false;
+    }
+    if (current_user_can($type->cap->edit_post, $order->get_id())) {
+        return true;
+    }
+    // HPOS can have no corresponding WP_Post. Match the WooCommerce order editor's manager fallback.
+    return class_exists(\Automattic\WooCommerce\Utilities\OrderUtil::class)
+        && \Automattic\WooCommerce\Utilities\OrderUtil::custom_orders_table_usage_is_enabled()
+        && current_user_can($type->cap->edit_posts) && current_user_can('manage_woocommerce');
 }
 
 function track_from_order(\WC_Order $order, string $carrier): string {
@@ -182,24 +194,24 @@ function track_from_order(\WC_Order $order, string $carrier): string {
     return is_string($track) && valid_track($track) ? $track : '';
 }
 
-function register_box(): void {
-    foreach (array_unique(['shop_order', wc_get_page_screen_id('shop-order')]) as $screen) {
-        add_meta_box('exje-order-mail-box', 'Сообщение покупателю', __NAMESPACE__ . '\order_box', $screen, 'normal');
-    }
-}
-
-function order_box($object): void {
-    $order = $object instanceof \WC_Order ? $object : wc_get_order($object->ID ?? 0);
-    if (!order_allowed($order)) {
+function order_box($order): void {
+    // Both WooCommerce hooks can fire on the same screen.
+    static $shown = [];
+    if (!order_allowed($order) || isset($shown[$order->get_id()])) {
         return;
     }
+    $shown[$order->get_id()] = true;
     $items = array_filter(templates(), static function ($item) {return !empty($item['enabled']);});
     if (!$items) {
-        echo '<p>Нет готовых шаблонов.</p>';
+        echo '<div class="notice notice-info inline"><p><strong>Сообщение покупателю.</strong> Нет активных шаблонов.';
+        if (current_user_can('manage_woocommerce')) {
+            echo ' <a href="' . esc_url(admin_link()) . '">Открыть шаблоны писем</a>.';
+        }
+        echo '</p></div>';
         return;
     }
     wp_enqueue_script('exje-order-mail-order', plugins_url('assets/order.js',
-        dirname(__DIR__) . '/exje-order-templates.php'), [], '0.1.0', true);
+        dirname(__DIR__) . '/exje-order-templates.php'), [], '0.1.1', true);
     $json = [];
     foreach ($items as $id => $item) {
         $fields = manual_fields($item);
@@ -207,6 +219,8 @@ function order_box($object): void {
             ? track_from_order($order, $item['carrier']) : ''];
     }
     ?>
+    <details class="notice notice-info inline" style="margin:12px 0;padding:10px 12px">
+      <summary><strong>Сообщение покупателю</strong></summary>
     <div id="exje-order-mail" data-order="<?php echo esc_attr($order->get_id()); ?>"
          data-url="<?php echo esc_url(admin_url('admin-ajax.php')); ?>"
          data-nonce="<?php echo esc_attr(wp_create_nonce('exje_order_mail_' . $order->get_id())); ?>"
@@ -231,6 +245,7 @@ function order_box($object): void {
       </div>
       <p data-exje-status role="status" aria-live="polite"></p>
     </div>
+    </details>
     <?php
 }
 
