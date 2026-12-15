@@ -4,20 +4,27 @@ namespace EXJE\OrderMail;
 defined('ABSPATH') || exit;
 
 function menu(): void {
-    add_submenu_page('woocommerce', 'Шаблоны писем', 'Шаблоны писем',
+    $hook = add_submenu_page('woocommerce', 'Шаблоны писем', 'Шаблоны писем',
         'manage_woocommerce', PAGE, __NAMESPACE__ . '\settings_page');
+    if ($hook) {
+        add_action('load-' . $hook, __NAMESPACE__ . '\settings_assets');
+    }
 }
 
 function admin_link(array $args = []): string {
     return add_query_arg(['page'=>PAGE] + $args, admin_url('admin.php'));
 }
 
+function settings_assets(): void {
+    $entry = dirname(__DIR__) . '/exje-order-templates.php';
+    wp_enqueue_style('exje-order-mail-settings', plugins_url('assets/settings.css', $entry), [], '0.1.4');
+    wp_enqueue_script('exje-order-mail-settings', plugins_url('assets/settings.js', $entry), [], '0.1.0', true);
+}
+
 function settings_page(): void {
     if (!current_user_can('manage_woocommerce')) {
         wp_die('Недостаточно прав.');
     }
-    wp_enqueue_script('exje-order-mail-settings', plugins_url('assets/settings.js',
-        dirname(__DIR__) . '/exje-order-templates.php'), [], '0.1.0', true);
     $items = templates();
     $key = sanitize_key(str_input($_GET, 'template'));
     $item = $items[$key] ?? ['name'=>'','subject'=>'','body'=>'','url'=>'','carrier'=>'','enabled'=>false];
@@ -52,34 +59,51 @@ function settings_page(): void {
       </ul>
       <p><a class="button" href="<?php echo esc_url(admin_link()); ?>">Новый шаблон</a></p>
       <h2><?php echo $key ? 'Редактировать шаблон' : 'Новый шаблон'; ?></h2>
-      <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
+      <form class="exje-template-editor" method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
         <input type="hidden" name="action" value="exje_order_mail_settings">
         <input type="hidden" name="template" value="<?php echo esc_attr($key); ?>">
         <?php wp_nonce_field('exje_order_mail_settings'); ?>
-        <p><label>Внутреннее название<br><input class="regular-text" name="name" required value="<?php echo esc_attr($item['name']); ?>"></label></p>
-        <p><label>Тема<br><input class="large-text" id="exje-template-subject" name="subject" value="<?php echo esc_attr($item['subject']); ?>"></label></p>
-        <p><label>Текст письма<br><textarea class="large-text" rows="12" id="exje-template-body" name="body"><?php echo esc_textarea($item['body']); ?></textarea></label></p>
-        <p><label>Поле для вставки
-          <select id="exje-placeholder-choice">
-          <?php foreach (placeholders() as $field => $label): ?>
-            <option value="{{<?php echo esc_attr($field); ?>}}"><?php echo esc_html($label); ?></option>
-          <?php endforeach; ?>
-          </select></label>
-          <button type="button" id="exje-placeholder-insert" class="button">Вставить поле</button>
-        </p>
-        <p><label>Перевозчик для подстановки трека
-          <select name="carrier">
-            <option value="" <?php selected($item['carrier'], ''); ?>>Без перевозчика</option>
-            <option value="russian-post" <?php selected($item['carrier'], 'russian-post'); ?>>Почта России</option>
-            <option value="cdek" <?php selected($item['carrier'], 'cdek'); ?>>СДЭК</option>
-          </select></label></p>
-        <p><label>Шаблон ссылки отслеживания (необязательно)<br>
-          <input class="large-text" name="url" value="<?php echo esc_attr($item['url']); ?>"></label>
-          <span class="description">HTTPS-адрес с полем {{tracking_number}}. Нужен только для поля «Ссылка на отслеживание».</span>
-        </p>
-        <p><label><input type="checkbox" name="enabled" value="1" <?php checked($item['enabled']); ?>>
-          Показывать этот шаблон в заказах</label></p>
-        <button class="button button-primary" name="operation" value="save">Сохранить шаблон</button>
+        <div class="exje-template-field">
+          <label for="exje-template-name">Внутреннее название</label>
+          <input type="text" id="exje-template-name" name="name" required value="<?php echo esc_attr($item['name']); ?>">
+        </div>
+        <div class="exje-template-field">
+          <label for="exje-template-subject">Тема письма</label>
+          <input type="text" id="exje-template-subject" name="subject" value="<?php echo esc_attr($item['subject']); ?>">
+        </div>
+        <div class="exje-template-field">
+          <label for="exje-template-body">Текст письма</label>
+          <textarea rows="12" id="exje-template-body" name="body"><?php echo esc_textarea($item['body']); ?></textarea>
+        </div>
+        <div class="exje-template-field">
+          <label for="exje-placeholder-choice">Поле для вставки</label>
+          <div class="exje-template-controls">
+            <select id="exje-placeholder-choice">
+            <?php foreach (placeholders() as $field => $label): ?>
+              <option value="{{<?php echo esc_attr($field); ?>}}"><?php echo esc_html($label); ?></option>
+            <?php endforeach; ?>
+            </select>
+            <button type="button" id="exje-placeholder-insert" class="button">Вставить поле</button>
+          </div>
+        </div>
+        <div class="exje-template-field">
+          <label for="exje-template-carrier">Перевозчик для подстановки трека</label>
+          <div class="exje-template-controls">
+            <select id="exje-template-carrier" name="carrier">
+              <option value="" <?php selected($item['carrier'], ''); ?>>Без перевозчика</option>
+              <option value="russian-post" <?php selected($item['carrier'], 'russian-post'); ?>>Почта России</option>
+              <option value="cdek" <?php selected($item['carrier'], 'cdek'); ?>>СДЭК</option>
+            </select>
+          </div>
+        </div>
+        <div class="exje-template-field">
+          <label for="exje-template-url">Шаблон ссылки отслеживания <span>(необязательно)</span></label>
+          <input type="text" id="exje-template-url" name="url" aria-describedby="exje-template-url-help" value="<?php echo esc_attr($item['url']); ?>">
+          <p class="description" id="exje-template-url-help">HTTPS-адрес с полем {{tracking_number}}. Нужен только для поля «Ссылка на отслеживание».</p>
+        </div>
+        <label class="exje-template-enabled"><input type="checkbox" name="enabled" value="1" <?php checked($item['enabled']); ?>>
+          Показывать этот шаблон в заказах</label>
+        <div><button type="submit" class="button button-primary" name="operation" value="save">Сохранить шаблон</button></div>
       </form>
       <?php if ($key): ?>
       <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">

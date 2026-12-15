@@ -1,0 +1,79 @@
+.exje-template-editor {
+    box-sizing: border-box;
+    display: grid;
+    gap: 16px;
+    max-width: 760px;
+    margin: 0 0 16px;
+    padding: clamp(14px, 2.5vw, 24px);
+    border: 1px solid #dcdcde;
+    background: #fff;
+}
+.exje-template-editor .exje-template-field {
+    display: grid;
+    gap: 6px;
+    min-width: 0;
+}
+.exje-template-editor .exje-template-field > label {
+    font-weight: 600;
+}
+.exje-template-editor .exje-template-field > label span {
+    font-weight: 400;
+    color: #50575e;
+}
+.exje-template-editor .exje-template-controls {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 10rem;
+    align-items: stretch;
+    gap: 10px;
+}
+.exje-template-editor .exje-template-field input[type="text"],
+.exje-template-editor .exje-template-field textarea,
+.exje-template-editor .exje-template-field select {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+    margin: 0;
+    font: inherit;
+}
+.exje-template-editor .exje-template-field textarea {
+    min-height: 12rem;
+    resize: vertical;
+}
+.exje-template-editor input[type="text"],
+.exje-template-editor select,
+.exje-template-editor .button {
+    box-sizing: border-box;
+    min-height: 44px;
+}
+.exje-template-editor .button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 6px 14px;
+    line-height: 1.35;
+    white-space: normal;
+    text-align: center;
+}
+.exje-template-editor .exje-template-enabled {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.exje-template-editor .exje-template-enabled input {
+    flex: none;
+    margin: 0;
+}
+.exje-template-editor .description {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+@media (max-width: 600px) {
+    .exje-template-editor .exje-template-controls {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 8px;
+    }
+    .exje-template-editor .button {
+        width: 100%;
+    }
+}

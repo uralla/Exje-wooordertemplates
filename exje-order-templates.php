@@ -2,7 +2,7 @@
 /**
  * Plugin Name: EXJE — Шаблоны писем WooCommerce
  * Description: Ручные письма из карточки заказа с проверкой получателя и предпросмотром.
- * Version: 0.1.3
+ * Version: 0.1.4
  * Requires at least: 6.5
  * Requires PHP: 7.4
  * Requires Plugins: woocommerce
