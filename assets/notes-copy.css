@@ -45,3 +45,7 @@
     display: block;
     color: #00844a;
 }
+
+#woocommerce-order-notes .exje-mail-note-error {
+    color: #a32020;
+}

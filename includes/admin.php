@@ -27,8 +27,8 @@ function notes_copy_assets(): void {
         return;
     }
     $entry = dirname(__DIR__) . '/exje-order-templates.php';
-    wp_enqueue_style('exje-note-copy', plugins_url('assets/notes-copy.css', $entry), [], '0.1.8');
-    wp_enqueue_script('exje-note-copy', plugins_url('assets/notes-copy.js', $entry), [], '0.1.8', true);
+    wp_enqueue_style('exje-note-copy', plugins_url('assets/notes-copy.css', $entry), [], '0.1.9');
+    wp_enqueue_script('exje-note-copy', plugins_url('assets/notes-copy.js', $entry), [], '0.1.9', true);
 }
 
 function settings_assets(): void {
@@ -368,12 +368,19 @@ function note_field_line(string $label, string $value): string {
     return esc_html($label) . ': <strong>' . esc_html($value) . '</strong>';
 }
 
-function format_legacy_mail_note(array $note): array {
-    $content = str_input($note, 'content');
+function mail_note_heading(string $template, bool $accepted): string {
+    $heading = '<span class="exje-mail-note-template">Шаблон: ' . esc_html($template) . '</span>';
+    if (!$accepted) {
+        $heading .= "\n<strong class=\"exje-mail-note-error\">Ошибка: почтовая система не подтвердила приём письма.</strong>";
+    }
+    return $heading;
+}
+
+function format_legacy_mail_fields(string $content): string {
     $marker = "\nПоля предпросмотра: ";
-    if (!is_admin() || ($note['customer_note'] ?? true) || strpos($content, 'Ручное письмо EXJE: ') !== 0
-        || ($position = strrpos($content, $marker)) === false) {
-        return $note;
+    $position = strrpos($content, $marker);
+    if ($position === false) {
+        return $content;
     }
 
     $labels = placeholders();
@@ -384,17 +391,34 @@ function format_legacy_mail_note(array $note): array {
     $tail = substr($content, $position + strlen($marker));
     $parts = preg_split('/; (?=(?:' . $alternatives . '): )/u', $tail);
     if (!$parts || count($parts) > count($labels)) {
-        return $note;
+        return $content;
     }
     $lines = [];
     foreach ($parts as $part) {
         if (!preg_match('/\A(' . $alternatives . '): ([^\r\n]+)\z/uD', $part, $match)
             || isset($lines[$match[1]])) {
-            return $note;
+            return $content;
         }
         $lines[$match[1]] = note_field_line($match[1], html_entity_decode($match[2], ENT_QUOTES, 'UTF-8'));
     }
-    $note['content'] = substr($content, 0, $position) . "\n" . implode("\n", $lines);
+    return substr($content, 0, $position) . "\n" . implode("\n", $lines);
+}
+
+function format_legacy_mail_note(array $note): array {
+    $content = str_input($note, 'content');
+    if (!is_admin() || ($note['customer_note'] ?? true) || strpos($content, 'Ручное письмо EXJE: ') !== 0) {
+        return $note;
+    }
+
+    $content = format_legacy_mail_fields($content);
+    $lines = explode("\n", $content, 2);
+    $pattern = '/\AРучное письмо EXJE: (принято почтовой системой|почтовая система не подтвердила приём)'
+        . '\. Шаблон: (.+)\. Менеджер: .+\. Время: \d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} [^\r\n]+\.\z/uD';
+    if (preg_match($pattern, $lines[0], $match)) {
+        $lines[0] = mail_note_heading(html_entity_decode($match[2], ENT_QUOTES, 'UTF-8'),
+            $match[1] === 'принято почтовой системой');
+    }
+    $note['content'] = implode("\n", $lines);
     return $note;
 }
 
@@ -437,10 +461,7 @@ function ajax_send(): void {
             } catch (\Throwable $e) {
                 $accepted = false;
             }
-            $manager = wp_get_current_user()->user_login;
-            $result = $accepted ? 'принято почтовой системой' : 'почтовая система не подтвердила приём';
-            $note = sprintf('Ручное письмо EXJE: %s. Шаблон: %s. Менеджер: %s. Время: %s.',
-                $result, $item['name'], $manager, wp_date('Y-m-d H:i:s T'));
+            $note = mail_note_heading($item['name'], $accepted);
             // Use the validated input bound to this preview, never fields submitted with Send.
             // The final text is editable; the note identifies these as preview values.
             $fields = [];

@@ -130,6 +130,10 @@ same($sent[0]['body'],$send['body']);
 same(count($order->notes),1);
 same(strpos($order->notes[0],'Трек-номер: <strong>AB 123</strong>')!==false,true);
 same(strpos($order->notes[0],'Поля предпросмотра:'),false);
+same(strpos($order->notes[0],'exje-mail-note-template')!==false,true);
+foreach (['почтовой системой','Менеджер:','GMT+0500','exje-mail-note-error'] as $unwanted) {
+    same(strpos($order->notes[0],$unwanted),false);
+}
 same(strpos($order->notes[0],'WRONG-TRACK'),false);
 same(strpos($order->notes[0],'example.invalid'),false);
 same(strpos($order->notes[0],'Индивидуальная строка менеджера'),false);
@@ -139,6 +143,7 @@ $fail=endpoint('preview',['template'=>'demo','fields'=>['tracking_number'=>'AB 1
 $deliver=false;
 same(endpoint('send',$fail->data)->status,502);
 same(count($order->notes),2);
+same(strpos($order->notes[1],'<strong class="exje-mail-note-error">Ошибка: почтовая система не подтвердила приём письма.</strong>')!==false,true);
 same(endpoint('send',$fail->data)->status,409);
 same(count($sent),2);
 $options[EXJE\OrderMail\TEMPLATE_KEY]['pickup']=normalize_template([
@@ -215,6 +220,11 @@ $public=array_replace($legacy,['customer_note'=>true]);
 same($format_note($public),$public);
 $third_party=array_replace($legacy,['content'=>"Иное уведомление.\nПоля предпросмотра: Трек-номер: 12345"]);
 same($format_note($third_party),$third_party);
+$old_header='Ручное письмо EXJE: принято почтовой системой. Шаблон: Почта России. Менеджер: test. Время: 2026-12-15 14:58:26 GMT+0500.';
+$old_track=['content'=>$old_header . "\nТрек-номер: <strong>12345</strong>", 'customer_note'=>false];
+same($format_note($old_track)['content'],"<span class=\"exje-mail-note-template\">Шаблон: Почта России</span>\nТрек-номер: <strong>12345</strong>");
+$old_failure=array_replace($old_track,['content'=>str_replace('принято почтовой системой','почтовая система не подтвердила приём',$old_track['content'])]);
+same(strpos($format_note($old_failure)['content'],'exje-mail-note-error')!==false,true);
 $GLOBALS['on_admin']=false;
 same($format_note($legacy),$legacy);
 echo "OK: legacy display only for private EXJE notes in wp-admin\n";

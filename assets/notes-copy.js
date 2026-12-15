@@ -32,7 +32,9 @@
 
     function decorateNotes() {
         for (const note of box.querySelectorAll('.order_notes .note_content')) {
-            if (note.closest('.customer-note') || !note.textContent.trimStart().startsWith('Ручное письмо EXJE: ')) continue;
+            const ownNote = note.querySelector('.exje-mail-note-template')
+                || note.textContent.trimStart().startsWith('Ручное письмо EXJE: ');
+            if (note.closest('.customer-note') || !ownNote) continue;
             for (const value of note.querySelectorAll('strong')) {
                 const before = value.previousSibling;
                 if (value.closest('button') || !before || before.nodeType !== Node.TEXT_NODE
