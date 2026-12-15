@@ -106,12 +106,15 @@ $allow=true;
 same(endpoint('preview',['template'=>'demo'])->status,422);
 $preview=endpoint('preview',['template'=>'demo','fields'=>['tracking_number'=>'AB 123']]);
 same($preview->ok,true);
+same(isset($preview->data['manual_values']),false);
+same(count($order->notes),0);
 same($preview->data['subject'],'Заказ 654');
 same(substr_count($preview->data['body'],'AB 123'),2);
 same(strpos($preview->data['body'],'https://example.invalid/track/AB%20123')!==false,true);
 same(count($sent),0);
 $send=$preview->data;
 $send['recipient']='other@example.invalid'; // Cannot override billing email.
+$send['fields']=['tracking_number'=>'WRONG-TRACK']; // Cannot override preview values in the note.
 $send['body'].="\nИндивидуальная строка менеджера.";
 same(endpoint('send',$send)->status,403);
 $options[EXJE\OrderMail\SEND_KEY]=true;
@@ -123,6 +126,10 @@ same(endpoint('send',$send)->ok,true);
 same($sent[0]['to'],'test@example.invalid');
 same($sent[0]['body'],$send['body']);
 same(count($order->notes),1);
+same(strpos($order->notes[0],'Поля предпросмотра: Трек-номер: AB 123')!==false,true);
+same(strpos($order->notes[0],'WRONG-TRACK'),false);
+same(strpos($order->notes[0],'example.invalid'),false);
+same(strpos($order->notes[0],'Индивидуальная строка менеджера'),false);
 same(endpoint('send',$send)->status,409);
 same(count($sent),1);
 $fail=endpoint('preview',['template'=>'demo','fields'=>['tracking_number'=>'AB 123']]);
@@ -131,6 +138,18 @@ same(endpoint('send',$fail->data)->status,502);
 same(count($order->notes),2);
 same(endpoint('send',$fail->data)->status,409);
 same(count($sent),2);
+$options[EXJE\OrderMail\TEMPLATE_KEY]['pickup']=normalize_template([
+    'name'=>'Самовывоз', 'subject'=>'Заказ {{order_number}}',
+    'body'=>'{{pickup_address}}. {{pickup_hours}}', 'enabled'=>true,
+]);
+$pickup=endpoint('preview',['template'=>'pickup','fields'=>[
+    'pickup_address'=>'Пункт & склад', 'pickup_hours'=>'11:00–20:00', 'first_name'=>'IGNORE',
+]]);
+$deliver=true;
+same(endpoint('send',$pickup->data)->ok,true);
+same(strpos($order->notes[2],'Адрес самовывоза: Пункт &amp; склад; Часы самовывоза: 11:00–20:00')!==false,true);
+same(strpos($order->notes[2],'IGNORE'),false);
+same(strpos($order->notes[2],'Номер заказа:'),false);
 try {
     normalize_template(['name'=>'Тест','body'=>'{{wrong}}']);
     throw new Exception('Unknown field accepted');

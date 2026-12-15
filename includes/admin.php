@@ -337,9 +337,11 @@ function ajax_preview(): void {
             'user'=>get_current_user_id(), 'order'=>$order->get_id(),
             'recipient'=>$recipient, 'template'=>$id,
             'template_hash'=>hash('sha256', wp_json_encode($item)),
+            'manual_values'=>$message['manual_values'],
         ], 15 * MINUTE_IN_SECONDS)) {
             throw new \InvalidArgumentException('Не удалось создать предпросмотр. Попробуйте ещё раз.');
         }
+        unset($message['manual_values']);
         wp_send_json_success($message + compact('recipient', 'token'));
     } catch (\InvalidArgumentException $e) {
         wp_send_json_error($e->getMessage(), 422);
@@ -389,6 +391,19 @@ function ajax_send(): void {
             $result = $accepted ? 'принято почтовой системой' : 'почтовая система не подтвердила приём';
             $note = sprintf('Ручное письмо EXJE: %s. Шаблон: %s. Менеджер: %s. Время: %s.',
                 $result, $item['name'], $manager, wp_date('Y-m-d H:i:s T'));
+            // Use the validated input bound to this preview, never fields submitted with Send.
+            // The final text is editable; the note identifies these as preview values.
+            $fields = [];
+            $values = is_array($preview['manual_values'] ?? null) ? $preview['manual_values'] : [];
+            foreach (manual_fields($item) as $field => $label) {
+                $value = str_input($values, $field);
+                if ($value !== '') {
+                    $fields[] = $label . ': ' . esc_html($value);
+                }
+            }
+            if ($fields) {
+                $note .= "\nПоля предпросмотра: " . implode('; ', $fields);
+            }
             try {
                 $logged = (bool) $order->add_order_note($note, 0, true);
             } catch (\Throwable $e) {

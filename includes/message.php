@@ -110,7 +110,8 @@ function render_message(array $template, array $automatic, array $given): array 
         'first_name' => sanitize_text_field(str_input($automatic, 'first_name')),
         'order_number' => sanitize_text_field(str_input($automatic, 'order_number')),
     ];
-    foreach (manual_fields($template) as $key => $label) {
+    $manual = manual_fields($template);
+    foreach ($manual as $key => $label) {
         $value = sanitize_text_field(str_input($given, $key));
         if ($value === '' || strlen($value) > 1000 || ($key === 'tracking_number' && !valid_track($value))) {
             throw new \InvalidArgumentException('Заполните поле «' . $label . '» корректным значением.');
@@ -130,7 +131,8 @@ function render_message(array $template, array $automatic, array $given): array 
         }
         $replace['{{' . $key . '}}'] = $values[$key];
     }
-    return validate_message(strtr($template['subject'], $replace), strtr($template['body'], $replace));
+    return validate_message(strtr($template['subject'], $replace), strtr($template['body'], $replace))
+        + ['manual_values'=>array_intersect_key($values, $manual)];
 }
 
 function validate_message(string $subject, string $body): array {
