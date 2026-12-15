@@ -194,8 +194,36 @@ function track_from_order(\WC_Order $order, string $carrier): string {
     return is_string($track) && valid_track($track) ? $track : '';
 }
 
+function extend_order_notes(string $screen, $object): void {
+    global $wp_meta_boxes;
+    if (!in_array($screen, ['shop_order', 'woocommerce_page_wc-orders', 'admin_page_wc-orders'], true)) {
+        return;
+    }
+    $order = $object instanceof \WC_Order ? $object
+        : ($object instanceof \WP_Post && $object->post_type === 'shop_order' ? wc_get_order($object->ID) : null);
+    if (!order_allowed($order) || empty($wp_meta_boxes[$screen])) {
+        return;
+    }
+    // WooCommerce does not emit a hook inside its notes panel on all supported versions.
+    // Decorate just the existing box, keeping its position, title and original renderer.
+    foreach (array_keys($wp_meta_boxes[$screen]) as $context) {
+        foreach (array_keys($wp_meta_boxes[$screen][$context]) as $priority) {
+            $box = $wp_meta_boxes[$screen][$context][$priority]['woocommerce-order-notes'] ?? null;
+            if (!is_array($box) || !empty($box['exje_order_mail']) || !is_callable($box['callback'] ?? null)) {
+                continue;
+            }
+            $original = $box['callback'];
+            $box['callback'] = static function ($value, $meta_box) use ($original, $order): void {
+                order_box($order);
+                call_user_func($original, $value, $meta_box);
+            };
+            $box['exje_order_mail'] = true;
+            $wp_meta_boxes[$screen][$context][$priority]['woocommerce-order-notes'] = $box;
+        }
+    }
+}
+
 function order_box($order): void {
-    // Both WooCommerce hooks can fire on the same screen.
     static $shown = [];
     if (!order_allowed($order) || isset($shown[$order->get_id()])) {
         return;
@@ -211,7 +239,7 @@ function order_box($order): void {
         return;
     }
     wp_enqueue_script('exje-order-mail-order', plugins_url('assets/order.js',
-        dirname(__DIR__) . '/exje-order-templates.php'), [], '0.1.1', true);
+        dirname(__DIR__) . '/exje-order-templates.php'), [], '0.1.2', true);
     $json = [];
     foreach ($items as $id => $item) {
         $fields = manual_fields($item);
@@ -219,7 +247,7 @@ function order_box($order): void {
             ? track_from_order($order, $item['carrier']) : ''];
     }
     ?>
-    <details class="notice notice-info inline" style="margin:12px 0;padding:10px 12px">
+    <details style="margin:12px 0;overflow-wrap:anywhere">
       <summary><strong>Сообщение покупателю</strong></summary>
     <div id="exje-order-mail" data-order="<?php echo esc_attr($order->get_id()); ?>"
          data-url="<?php echo esc_url(admin_url('admin-ajax.php')); ?>"
@@ -229,7 +257,7 @@ function order_box($order): void {
       <?php if (!get_option(SEND_KEY, false)): ?>
         <p>Сейчас разрешён только предпросмотр. Отправка отключена в настройках шаблонов.</p>
       <?php endif; ?>
-      <p><label>Шаблон <select data-exje-template>
+      <p><label>Шаблон <select data-exje-template style="max-width:100%">
         <option value="">Выберите…</option>
         <?php foreach ($items as $id => $item): ?>
           <option value="<?php echo esc_attr($id); ?>"><?php echo esc_html($item['name']); ?></option>

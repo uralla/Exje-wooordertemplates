@@ -7,6 +7,7 @@ class JsonReply extends Exception {
     public function __construct($ok, $data, $status = 200) {$this->ok = $ok; $this->data = $data; $this->status = $status;}
 }
 class WooCommerce {}
+class WP_Post { public $ID=12; public $post_type='shop_order'; }
 class TestOrderUtil {
     public static function custom_orders_table_usage_is_enabled() { return $GLOBALS['hpos']; }
 }
@@ -54,7 +55,7 @@ function current_user_can($permission,...$args){
     if ($permission === 'edit_shop_orders') return $GLOBALS['list_access'];
     return $GLOBALS['allow'] && $permission==='edit_shop_order' && $args===[12];
 }
-function add_action($name,$callback){$GLOBALS['hooks'][$name][]=$callback;}
+function add_action($name,$callback,$priority=10,$accepted_args=1){$GLOBALS['hooks'][$name][]=$callback;}
 function wp_enqueue_script(...$args){}
 function plugins_url($path,$file){return 'https://example.invalid/' . $path;}
 function admin_url($path){return 'https://example.invalid/wp-admin/' . $path;}
@@ -135,33 +136,46 @@ try {
 } catch (InvalidArgumentException $expected) {}
 echo "OK: permissions, nonce, preview, fields, recipient changes, edited mail, duplicate, failure, internal notes\n";
 
-$primary = 'woocommerce_admin_order_data_after_payment_info';
-$fallback = 'woocommerce_admin_order_data_after_order_details';
-same(count($hooks[$primary] ?? []),1);
-same(count($hooks[$fallback] ?? []),1);
+function render_notes($screen, $object) {
+    $id='woocommerce-order-notes';
+    $callback=static function ($object, $args) {
+        same($args['args'], ['native'=>true]);
+        echo '<div id="native-note">Добавить примечание</div>';
+    };
+    $GLOBALS['wp_meta_boxes'][$screen]=['side'=>['default'=>[$id=>[
+        'id'=>$id, 'title'=>'Примечания', 'callback'=>$callback, 'args'=>['native'=>true],
+    ]]]];
+    for ($i=0;$i<2;$i++) { same(run_hook('add_meta_boxes',$screen,$object),''); }
+    $box=$GLOBALS['wp_meta_boxes'][$screen]['side']['default'][$id];
+    same($box['title'],'Примечания');
+    ob_start();
+    $box['callback']($object,$box);
+    $output=ob_get_clean();
+    same(substr_count($output,'id="native-note"'),1);
+    return $output;
+}
 $options[EXJE\OrderMail\SEND_KEY]=false;
-$html=run_hook($primary,$order);
-same(strpos($html,'Сообщение покупателю')!==false,true);
-same(strpos($html,'data-exje-template')!==false,true);
+$html=render_notes('shop_order',new WP_Post());
+same(substr_count($html,'Сообщение покупателю'),1);
+same(strpos($html,'data-exje-template')<strpos($html,'id="native-note"'),true);
 same(strpos($html,'data-sending="0"')!==false,true);
-same(run_hook($fallback,$order),'');
 $order->id=13;
 $allow=false;
 $manager=true;
 $list_access=true;
-same(run_hook($fallback,$order),''); // No WordPress-order edit grants for legacy storage.
+same(strpos(render_notes('shop_order',$order),'Сообщение покупателю'),false);
 $hpos=true;
 $list_access=false;
-same(run_hook($primary,$order),''); // Manager without access to the order screen is denied.
+same(strpos(render_notes('woocommerce_page_wc-orders',$order),'Сообщение покупателю'),false);
 $list_access=true;
-same(strpos(run_hook($fallback,$order),'data-exje-template')!==false,true);
+same(strpos(render_notes('woocommerce_page_wc-orders',$order),'data-exje-template')!==false,true);
 $order->id=14;
 $order->status='trash';
-same(run_hook($primary,$order),'');
+same(strpos(render_notes('woocommerce_page_wc-orders',$order),'Сообщение покупателю'),false);
 $order->status='processing';
+same(strpos(render_notes('post',$order),'Сообщение покупателю'),false);
 $options[EXJE\OrderMail\TEMPLATE_KEY]=[];
-$html=run_hook($primary,$order);
+$html=render_notes('admin_page_wc-orders',$order);
 same(strpos($html,'Нет активных шаблонов')!==false,true);
 same(strpos($html,'Открыть шаблоны писем')!==false,true);
-same(strpos($html,'data-exje-template')===false,true);
-echo "OK: visible order panel, fallback, no duplicates, HPOS manager permissions, trash, empty templates\n";
+echo "OK: composer inside native notes, no duplicates, legacy and HPOS access, empty templates\n";
