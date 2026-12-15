@@ -57,6 +57,7 @@ function current_user_can($permission,...$args){
 }
 function add_action($name,$callback,$priority=10,$accepted_args=1){$GLOBALS['hooks'][$name][]=$callback;}
 function wp_enqueue_script(...$args){}
+function wp_enqueue_style(...$args){}
 function plugins_url($path,$file){return 'https://example.invalid/' . $path;}
 function admin_url($path){return 'https://example.invalid/wp-admin/' . $path;}
 function add_query_arg($args,$url){return $url . '?' . http_build_query($args);}
@@ -156,24 +157,27 @@ function render_notes($screen, $object) {
 }
 $options[EXJE\OrderMail\SEND_KEY]=false;
 $html=render_notes('shop_order',new WP_Post());
-same(substr_count($html,'Сообщение покупателю'),1);
+same(substr_count($html,'Написать покупателю'),1);
+same(strpos($html,'type="button" class="button exje-order-mail-toggle"')!==false,true);
+same(strpos($html,'aria-expanded="false" aria-controls="exje-order-mail"')!==false,true);
+same(strpos($html,'id="exje-order-mail" hidden')!==false,true);
 same(strpos($html,'data-exje-template')<strpos($html,'id="native-note"'),true);
 same(strpos($html,'data-sending="0"')!==false,true);
 $order->id=13;
 $allow=false;
 $manager=true;
 $list_access=true;
-same(strpos(render_notes('shop_order',$order),'Сообщение покупателю'),false);
+same(strpos(render_notes('shop_order',$order),'Написать покупателю'),false);
 $hpos=true;
 $list_access=false;
-same(strpos(render_notes('woocommerce_page_wc-orders',$order),'Сообщение покупателю'),false);
+same(strpos(render_notes('woocommerce_page_wc-orders',$order),'Написать покупателю'),false);
 $list_access=true;
 same(strpos(render_notes('woocommerce_page_wc-orders',$order),'data-exje-template')!==false,true);
 $order->id=14;
 $order->status='trash';
-same(strpos(render_notes('woocommerce_page_wc-orders',$order),'Сообщение покупателю'),false);
+same(strpos(render_notes('woocommerce_page_wc-orders',$order),'Написать покупателю'),false);
 $order->status='processing';
-same(strpos(render_notes('post',$order),'Сообщение покупателю'),false);
+same(strpos(render_notes('post',$order),'Написать покупателю'),false);
 $options[EXJE\OrderMail\TEMPLATE_KEY]=[];
 $html=render_notes('admin_page_wc-orders',$order);
 same(strpos($html,'Нет активных шаблонов')!==false,true);

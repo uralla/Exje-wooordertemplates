@@ -1,7 +1,8 @@
 (() => {
     'use strict';
     const root = document.getElementById('exje-order-mail');
-    if (!root) return;
+    const toggle = document.getElementById('exje-order-mail-toggle');
+    if (!root || !toggle) return;
     const q = key => root.querySelector('[data-exje-' + key + ']');
     const select = q('template');
     const fields = q('fields');
@@ -16,6 +17,14 @@
     let version = 0;
     let token = '';
     let busy = false;
+
+    toggle.addEventListener('click', () => {
+        const opening = root.hidden;
+        root.hidden = !opening;
+        toggle.setAttribute('aria-expanded', opening ? 'true' : 'false');
+        toggle.textContent = opening ? 'Свернуть письмо' : 'Написать покупателю';
+    });
+    toggle.disabled = false;
 
     function clearDraft() {
         version++;

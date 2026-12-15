@@ -238,8 +238,9 @@ function order_box($order): void {
         echo '</p></div>';
         return;
     }
-    wp_enqueue_script('exje-order-mail-order', plugins_url('assets/order.js',
-        dirname(__DIR__) . '/exje-order-templates.php'), [], '0.1.2', true);
+    $entry = dirname(__DIR__) . '/exje-order-templates.php';
+    wp_enqueue_style('exje-order-mail-order', plugins_url('assets/order.css', $entry), [], '0.1.3');
+    wp_enqueue_script('exje-order-mail-order', plugins_url('assets/order.js', $entry), [], '0.1.3', true);
     $json = [];
     foreach ($items as $id => $item) {
         $fields = manual_fields($item);
@@ -247,9 +248,10 @@ function order_box($order): void {
             ? track_from_order($order, $item['carrier']) : ''];
     }
     ?>
-    <details style="margin:12px 0;overflow-wrap:anywhere">
-      <summary><strong>Сообщение покупателю</strong></summary>
-    <div id="exje-order-mail" data-order="<?php echo esc_attr($order->get_id()); ?>"
+    <div class="exje-order-mail-control">
+      <button type="button" class="button exje-order-mail-toggle" id="exje-order-mail-toggle"
+              aria-expanded="false" aria-controls="exje-order-mail" disabled>Написать покупателю</button>
+    <div id="exje-order-mail" hidden data-order="<?php echo esc_attr($order->get_id()); ?>"
          data-url="<?php echo esc_url(admin_url('admin-ajax.php')); ?>"
          data-nonce="<?php echo esc_attr(wp_create_nonce('exje_order_mail_' . $order->get_id())); ?>"
          data-sending="<?php echo get_option(SEND_KEY, false) ? '1' : '0'; ?>"
@@ -273,7 +275,7 @@ function order_box($order): void {
       </div>
       <p data-exje-status role="status" aria-live="polite"></p>
     </div>
-    </details>
+    </div>
     <?php
 }
 

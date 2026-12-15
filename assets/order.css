@@ -1,0 +1,20 @@
+#woocommerce-order-notes .exje-order-mail-control {
+    padding: 12px 16px;
+    border-bottom: 1px solid #dcdcde;
+    overflow-wrap: anywhere;
+}
+#woocommerce-order-notes .exje-order-mail-toggle {
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 42px;
+    padding: 6px 12px;
+    white-space: normal;
+    text-align: center;
+}
+#exje-order-mail input,
+#exje-order-mail textarea,
+#exje-order-mail select {
+    max-width: 100%;
+    box-sizing: border-box;
+}
