@@ -15,6 +15,22 @@ function admin_link(array $args = []): string {
     return add_query_arg(['page'=>PAGE] + $args, admin_url('admin.php'));
 }
 
+function notes_copy_assets(): void {
+    $screen = get_current_screen();
+    if (!$screen) {
+        return;
+    }
+    $legacy = $screen->id === 'shop_order' && ($screen->action ?? '') !== 'add';
+    $hpos = in_array($screen->id, ['woocommerce_page_wc-orders', 'admin_page_wc-orders'], true)
+        && ($_GET['action'] ?? '') === 'edit';
+    if (!$legacy && !$hpos) {
+        return;
+    }
+    $entry = dirname(__DIR__) . '/exje-order-templates.php';
+    wp_enqueue_style('exje-note-copy', plugins_url('assets/notes-copy.css', $entry), [], '0.1.8');
+    wp_enqueue_script('exje-note-copy', plugins_url('assets/notes-copy.js', $entry), [], '0.1.8', true);
+}
+
 function settings_assets(): void {
     $entry = dirname(__DIR__) . '/exje-order-templates.php';
     wp_enqueue_style('exje-order-mail-settings', plugins_url('assets/settings.css', $entry), [], '0.1.5');

@@ -2,7 +2,7 @@
 /**
  * Plugin Name: EXJE — Шаблоны писем WooCommerce
  * Description: Ручные письма из карточки заказа с проверкой получателя и предпросмотром.
- * Version: 0.1.7
+ * Version: 0.1.8
  * Requires at least: 6.5
  * Requires PHP: 7.4
  * Requires Plugins: woocommerce
@@ -23,6 +23,7 @@ add_action('plugins_loaded', static function () {
     require_once __DIR__ . '/includes/message.php';
     require_once __DIR__ . '/includes/admin.php';
     add_action('admin_menu', '\EXJE\OrderMail\menu');
+    add_action('admin_enqueue_scripts', '\EXJE\OrderMail\notes_copy_assets');
     add_filter('woocommerce_get_order_note', '\EXJE\OrderMail\format_legacy_mail_note');
     add_action('admin_post_exje_order_mail_settings', '\EXJE\OrderMail\save_settings');
     add_action('add_meta_boxes', '\EXJE\OrderMail\extend_order_notes', 100, 2);
