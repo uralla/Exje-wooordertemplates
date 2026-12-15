@@ -348,6 +348,40 @@ function ajax_preview(): void {
     }
 }
 
+function note_field_line(string $label, string $value): string {
+    return esc_html($label) . ': <strong>' . esc_html($value) . '</strong>';
+}
+
+function format_legacy_mail_note(array $note): array {
+    $content = str_input($note, 'content');
+    $marker = "\nПоля предпросмотра: ";
+    if (!is_admin() || ($note['customer_note'] ?? true) || strpos($content, 'Ручное письмо EXJE: ') !== 0
+        || ($position = strrpos($content, $marker)) === false) {
+        return $note;
+    }
+
+    $labels = placeholders();
+    $labels = array_intersect_key($labels, array_flip(['tracking_number', 'pickup_address', 'pickup_hours']));
+    $alternatives = implode('|', array_map(static function (string $label): string {
+        return preg_quote($label, '/');
+    }, $labels));
+    $tail = substr($content, $position + strlen($marker));
+    $parts = preg_split('/; (?=(?:' . $alternatives . '): )/u', $tail);
+    if (!$parts || count($parts) > count($labels)) {
+        return $note;
+    }
+    $lines = [];
+    foreach ($parts as $part) {
+        if (!preg_match('/\A(' . $alternatives . '): ([^\r\n]+)\z/uD', $part, $match)
+            || isset($lines[$match[1]])) {
+            return $note;
+        }
+        $lines[$match[1]] = note_field_line($match[1], html_entity_decode($match[2], ENT_QUOTES, 'UTF-8'));
+    }
+    $note['content'] = substr($content, 0, $position) . "\n" . implode("\n", $lines);
+    return $note;
+}
+
 function ajax_send(): void {
     [$d, $order, $recipient] = ajax_context();
     if (!get_option(SEND_KEY, false)) {
@@ -398,11 +432,11 @@ function ajax_send(): void {
             foreach (manual_fields($item) as $field => $label) {
                 $value = str_input($values, $field);
                 if ($value !== '') {
-                    $fields[] = $label . ': ' . esc_html($value);
+                    $fields[] = note_field_line($label, $value);
                 }
             }
             if ($fields) {
-                $note .= "\nПоля предпросмотра: " . implode('; ', $fields);
+                $note .= "\n" . implode("\n", $fields);
             }
             try {
                 $logged = (bool) $order->add_order_note($note, 0, true);

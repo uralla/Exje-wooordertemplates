@@ -56,6 +56,8 @@ function current_user_can($permission,...$args){
     return $GLOBALS['allow'] && $permission==='edit_shop_order' && $args===[12];
 }
 function add_action($name,$callback,$priority=10,$accepted_args=1){$GLOBALS['hooks'][$name][]=$callback;}
+function add_filter($name,$callback,$priority=10,$accepted_args=1){$GLOBALS['filters'][$name][]=$callback;}
+function is_admin(){return $GLOBALS['on_admin'] ?? true;}
 function wp_enqueue_script(...$args){}
 function wp_enqueue_style(...$args){}
 function plugins_url($path,$file){return 'https://example.invalid/' . $path;}
@@ -126,7 +128,8 @@ same(endpoint('send',$send)->ok,true);
 same($sent[0]['to'],'test@example.invalid');
 same($sent[0]['body'],$send['body']);
 same(count($order->notes),1);
-same(strpos($order->notes[0],'Поля предпросмотра: Трек-номер: AB 123')!==false,true);
+same(strpos($order->notes[0],'Трек-номер: <strong>AB 123</strong>')!==false,true);
+same(strpos($order->notes[0],'Поля предпросмотра:'),false);
 same(strpos($order->notes[0],'WRONG-TRACK'),false);
 same(strpos($order->notes[0],'example.invalid'),false);
 same(strpos($order->notes[0],'Индивидуальная строка менеджера'),false);
@@ -147,7 +150,7 @@ $pickup=endpoint('preview',['template'=>'pickup','fields'=>[
 ]]);
 $deliver=true;
 same(endpoint('send',$pickup->data)->ok,true);
-same(strpos($order->notes[2],'Адрес самовывоза: Пункт &amp; склад; Часы самовывоза: 11:00–20:00')!==false,true);
+same(strpos($order->notes[2],"Адрес самовывоза: <strong>Пункт &amp; склад</strong>\nЧасы самовывоза: <strong>11:00–20:00</strong>")!==false,true);
 same(strpos($order->notes[2],'IGNORE'),false);
 same(strpos($order->notes[2],'Номер заказа:'),false);
 try {
@@ -202,3 +205,16 @@ $html=render_notes('admin_page_wc-orders',$order);
 same(strpos($html,'Нет активных шаблонов')!==false,true);
 same(strpos($html,'Открыть шаблоны писем')!==false,true);
 echo "OK: composer inside native notes, no duplicates, legacy and HPOS access, empty templates\n";
+
+$format_note=$GLOBALS['filters']['woocommerce_get_order_note'][0];
+$legacy=['content'=>"Ручное письмо EXJE: принято почтовой системой.\nПоля предпросмотра: Трек-номер: 12345", 'customer_note'=>false];
+same($format_note($legacy)['content'],"Ручное письмо EXJE: принято почтовой системой.\nТрек-номер: <strong>12345</strong>");
+$legacy_pickup=['content'=>"Ручное письмо EXJE: тест.\nПоля предпросмотра: Адрес самовывоза: Пункт &amp; склад; Часы самовывоза: 11:00–20:00", 'customer_note'=>false];
+same($format_note($legacy_pickup)['content'],"Ручное письмо EXJE: тест.\nАдрес самовывоза: <strong>Пункт &amp; склад</strong>\nЧасы самовывоза: <strong>11:00–20:00</strong>");
+$public=array_replace($legacy,['customer_note'=>true]);
+same($format_note($public),$public);
+$third_party=array_replace($legacy,['content'=>"Иное уведомление.\nПоля предпросмотра: Трек-номер: 12345"]);
+same($format_note($third_party),$third_party);
+$GLOBALS['on_admin']=false;
+same($format_note($legacy),$legacy);
+echo "OK: legacy display only for private EXJE notes in wp-admin\n";
