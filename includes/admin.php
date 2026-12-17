@@ -15,6 +15,21 @@ function admin_link(array $args = []): string {
     return add_query_arg(['page'=>PAGE] + $args, admin_url('admin.php'));
 }
 
+// WooCommerce uses this filter for both existing notes and notes added via AJAX.
+add_filter('woocommerce_order_note_class', __NAMESPACE__ . '\personal_order_note_class', 10, 2);
+
+function personal_order_note_class(array $classes, $note): array {
+    $content = (string) ($note->content ?? '');
+    if (empty($note->customer_note)
+        && !empty($note->added_by) && 'system' !== $note->added_by
+        && !in_array('system-note', $classes, true) && !in_array('customer-note', $classes, true)
+        && strpos($content, 'exje-mail-note-template') === false
+        && strpos(ltrim(wp_strip_all_tags($content)), 'Ручное письмо EXJE: ') !== 0) {
+        $classes[] = 'exje-personal-order-note';
+    }
+    return $classes;
+}
+
 function notes_copy_assets(): void {
     $screen = get_current_screen();
     if (!$screen) {
@@ -28,6 +43,16 @@ function notes_copy_assets(): void {
     }
     $entry = dirname(__DIR__) . '/exje-order-templates.php';
     wp_enqueue_style('exje-note-copy', plugins_url('assets/notes-copy.css', $entry), [], '0.1.9');
+    wp_add_inline_style('exje-note-copy', '
+        #woocommerce-order-notes ul.order_notes li.exje-personal-order-note > .note_content {
+            background-color: gold;
+            border-color: gold;
+            color: #242424;
+        }
+        #woocommerce-order-notes ul.order_notes li.exje-personal-order-note > .note_content::after {
+            border-color: gold transparent;
+        }
+    ');
     wp_enqueue_script('exje-note-copy', plugins_url('assets/notes-copy.js', $entry), [], '0.1.9', true);
 }
 
@@ -292,7 +317,7 @@ function order_box($order): void {
     ?>
     <div class="exje-order-mail-control">
       <button type="button" class="button exje-order-mail-toggle" id="exje-order-mail-toggle"
-              aria-expanded="false" aria-controls="exje-order-mail" disabled>Написать покупателю</button>
+              aria-expanded="false" aria-controls="exje-order-mail" disabled>Шаблоны писем</button>
     <div id="exje-order-mail" hidden data-order="<?php echo esc_attr($order->get_id()); ?>"
          data-url="<?php echo esc_url(admin_url('admin-ajax.php')); ?>"
          data-nonce="<?php echo esc_attr(wp_create_nonce('exje_order_mail_' . $order->get_id())); ?>"
