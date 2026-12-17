@@ -43,16 +43,6 @@ function notes_copy_assets(): void {
     }
     $entry = dirname(__DIR__) . '/exje-order-templates.php';
     wp_enqueue_style('exje-note-copy', plugins_url('assets/notes-copy.css', $entry), [], '0.1.9');
-    wp_add_inline_style('exje-note-copy', '
-        #woocommerce-order-notes ul.order_notes li.exje-personal-order-note > .note_content {
-            background: gold !important; /* Override competing WooCommerce/admin note backgrounds. */
-            border-color: gold;
-            color: #242424;
-        }
-        #woocommerce-order-notes ul.order_notes li.exje-personal-order-note > .note_content::after {
-            border-color: gold transparent;
-        }
-    ');
     wp_enqueue_script('exje-note-copy', plugins_url('assets/notes-copy.js', $entry), [], '0.1.9', true);
 }
 
