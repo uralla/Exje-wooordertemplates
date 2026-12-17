@@ -45,7 +45,7 @@ function notes_copy_assets(): void {
     wp_enqueue_style('exje-note-copy', plugins_url('assets/notes-copy.css', $entry), [], '0.1.9');
     wp_add_inline_style('exje-note-copy', '
         #woocommerce-order-notes ul.order_notes li.exje-personal-order-note > .note_content {
-            background-color: gold;
+            background: gold !important; /* Override competing WooCommerce/admin note backgrounds. */
             border-color: gold;
             color: #242424;
         }
